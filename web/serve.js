@@ -16,7 +16,12 @@ const MIME = {
 http
   .createServer((req, res) => {
     let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    if (p === '/') p = '/web/index.html';
+    if (p === '/' || p === '/web' || p === '/web/') {
+      // redirect so relative module imports resolve against /web/
+      res.writeHead(302, { location: '/web/index.html' });
+      res.end();
+      return;
+    }
     const file = path.join(root, p);
     if (!file.startsWith(root)) {
       res.writeHead(403).end();
