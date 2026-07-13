@@ -6,6 +6,7 @@
   "bin": { "terminarium": "src/main.js" },
   "scripts": {
     "start": "node src/main.js",
+    "web": "node web/serve.js",
     "selftest": "node src/main.js --selftest 40",
     "dump": "node src/main.js --dump"
   },

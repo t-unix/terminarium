@@ -1,6 +1,7 @@
 # terminarium
 
-A living aquarium + terrarium ecosystem that fills your terminal.
+A living aquarium + terrarium ecosystem — in your terminal, or photo-real in
+your browser via WebGPU.
 
 Two connected worlds share the screen: a terrarium above the waterline, an
 aquarium below it. Around forty species of plants and animals — from
@@ -14,7 +15,7 @@ The world keeps living while the app is closed: on restart, the elapsed time
 is simulated (capped at 30 in-world days) and you get a summary of what you
 missed.
 
-## Run
+## Run (terminal)
 
 Requires Node.js ≥ 18 and a terminal with truecolor + mouse support
 (ghostty, alacritty, wezterm, iTerm2, kitty…).
@@ -22,6 +23,23 @@ Requires Node.js ≥ 18 and a terminal with truecolor + mouse support
 ```sh
 node src/main.js          # or: npm link && terminarium
 ```
+
+## Run (WebGPU, photo-real)
+
+The same simulation engine rendered as a fully procedural diorama — no
+textures, no models, everything is SDFs and noise in WGSL: atmospheric sky,
+FBM clouds, sun/moon/stars, rain, water with absorption, god rays and
+caustics, SDF-modelled creatures with 2.5D lighting, emissive fireflies at
+night, ACES-tonemapped with film grain.
+
+```sh
+npm run web               # then open http://localhost:8017/
+```
+
+Needs a WebGPU browser (Chrome/Edge; Safari 26+). Same keys and mouse as the
+terminal version; state persists in localStorage with the same
+while-you-were-away catch-up. URL params: `?reset` fresh world,
+`?warm=N` pre-simulate N days, `?view=aqua|terra|both`.
 
 ## Keys
 

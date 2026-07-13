@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>terminarium</title>
+<style>
+  :root { color-scheme: dark; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: #05070c; }
+  body { font: 13px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #cdd6e4; }
+  #gpu { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+
+  .chip {
+    position: fixed; z-index: 5; display: flex; gap: 14px; align-items: center;
+    padding: 8px 14px; border-radius: 12px;
+    background: rgba(8, 12, 20, 0.52); backdrop-filter: blur(14px) saturate(1.2);
+    -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+    user-select: none; white-space: nowrap;
+  }
+  #clock { top: 14px; left: 14px; font-variant-numeric: tabular-nums; }
+  #clock b { color: #eaf2ff; font-weight: 600; }
+  #pops { bottom: 14px; left: 14px; }
+  #keysbar { bottom: 14px; right: 14px; color: #8d99ad; }
+  #keysbar kbd, #help kbd {
+    font: 11px ui-monospace, Menlo, monospace; color: #dfe8f5;
+    background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 5px; padding: 1px 6px; margin: 0 1px;
+  }
+  .dim { color: #8d99ad; }
+
+  #toasts { position: fixed; top: 14px; right: 14px; z-index: 6; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; }
+  .toast {
+    padding: 8px 14px; border-radius: 10px; max-width: 44ch;
+    background: rgba(8, 12, 20, 0.6); backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.09); color: #f0e9cf;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.35);
+    animation: toastin 0.35s ease; transition: opacity 0.8s ease, transform 0.8s ease;
+  }
+  .toast.out { opacity: 0; transform: translateY(-6px); }
+  @keyframes toastin { from { opacity: 0; transform: translateY(-8px); } }
+
+  #tip {
+    position: fixed; z-index: 7; pointer-events: none; display: none; min-width: 170px;
+    padding: 9px 12px; border-radius: 10px;
+    background: rgba(8, 12, 20, 0.72); backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 6px 28px rgba(0,0,0,0.45);
+  }
+  #tip .name { color: #bfe0ff; font-weight: 600; }
+  #tip .sub { color: #8d99ad; font-size: 12px; margin-top: 1px; }
+  #tip .bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,0.1); margin-top: 7px; overflow: hidden; }
+  #tip .bar i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #64d98a, #b8e986); }
+  #tip .blurb { color: #aab6c8; font-size: 12px; margin-top: 6px; font-style: italic; }
+
+  #help {
+    position: fixed; inset: 0; z-index: 20; display: none; place-items: center;
+    background: rgba(3, 5, 9, 0.55); backdrop-filter: blur(6px);
+  }
+  #help.open { display: grid; }
+  #help .panel {
+    width: min(560px, 92vw); padding: 26px 30px; border-radius: 18px;
+    background: rgba(10, 15, 24, 0.85); border: 1px solid rgba(255,255,255,0.1);
+    box-shadow: 0 30px 80px rgba(0,0,0,0.6);
+  }
+  #help h1 { font-size: 17px; color: #eaf2ff; margin-bottom: 4px; letter-spacing: 0.04em; }
+  #help p.lead { color: #93a1b5; margin-bottom: 16px; }
+  #help table { width: 100%; border-collapse: collapse; }
+  #help td { padding: 4.5px 0; vertical-align: top; }
+  #help td:first-child { width: 130px; color: #dfe8f5; }
+  #help td:last-child { color: #93a1b5; }
+  #help .foot { margin-top: 16px; color: #6c7789; font-size: 12px; }
+  #help button {
+    margin-top: 14px; padding: 6px 14px; border-radius: 8px; cursor: pointer;
+    background: rgba(255, 90, 90, 0.12); color: #ff9d9d; border: 1px solid rgba(255,90,90,0.3);
+    font: inherit;
+  }
+
+  #overlay {
+    position: fixed; inset: 0; z-index: 30; display: grid; place-items: center;
+    background: #05070c; transition: opacity 0.6s ease; text-align: center;
+  }
+  #overlay.hidden { opacity: 0; pointer-events: none; }
+  #overlay h1 { font-size: 22px; letter-spacing: 0.35em; color: #eaf2ff; font-weight: 300; }
+  #overlay p { color: #77839a; margin-top: 10px; }
+  #overlay .err { color: #ff9d9d; max-width: 52ch; }
+</style>
+</head>
+<body>
+<canvas id="gpu"></canvas>
+
+<div id="clock" class="chip"><span id="speed">⏵ ×1</span><span><b id="day">day 0</b></span><span id="tod">☀ 12:00</span><span id="weather" class="dim"></span></div>
+<div id="pops" class="chip"></div>
+<div id="keysbar" class="chip"><span><kbd>A</kbd><kbd>T</kbd><kbd>Z</kbd> view</span><span><kbd>±</kbd> time</span><span><kbd>S</kbd> <span id="snd">♪</span></span><span><kbd>?</kbd> help</span></div>
+<div id="toasts"></div>
+<div id="tip"></div>
+
+<div id="help">
+  <div class="panel">
+    <h1>TERMINARIUM</h1>
+    <p class="lead">A living paludarium — everything eats, grows, breeds and dies, even while the tab is closed.</p>
+    <table>
+      <tr><td><kbd>A</kbd> / <kbd>T</kbd> / <kbd>Z</kbd></td><td>dive into the aquarium / terrarium / back to both</td></tr>
+      <tr><td><kbd>+</kbd> / <kbd>−</kbd> / wheel</td><td>time ×¼ … ×64, <kbd>1</kbd> = real time</td></tr>
+      <tr><td><kbd>Space</kbd></td><td>pause</td></tr>
+      <tr><td><kbd>S</kbd></td><td>sound on/off</td></tr>
+      <tr><td>hover</td><td>inspect any being</td></tr>
+      <tr><td>click</td><td>feed (flakes in water, crumbs on land) · shake plants · tap the glass</td></tr>
+      <tr><td>right-click</td><td>plant a seed</td></tr>
+    </table>
+    <p class="foot">State lives in this browser. One day passes every 5 minutes at ×1.</p>
+    <button id="resetBtn">⚠ start a fresh world</button>
+  </div>
+</div>
+
+<div id="overlay">
+  <div>
+    <h1>TERMINARIUM</h1>
+    <p id="ovmsg">warming the glass…</p>
+  </div>
+</div>
+
+<script type="module" src="./main.js"></script>
+</body>
+</html>
