@@ -195,7 +195,8 @@ async function boot() {
     const uvy = (py - r.top) / r.height;
     return { x: cam.x + uvx * cam.w, y: cam.y + uvy * cam.h };
   }
-  function pickAnimal(wx, wy) {
+  function pickAnimal(px, py) {
+    const r = gpu.canvas.getBoundingClientRect();
     let best = null;
     let bd = 1e9;
     for (const a of world.animals) {
@@ -204,25 +205,28 @@ async function boot() {
       const d = SPECIES[a.sp];
       const halfH = v.size * (a.age < d.adultD ? 0.55 : 1);
       const ay = dioY(a, d, halfH);
-      const dx = (a.x - wx) / cam.w * 100 / 100; // world x normalized-ish
-      const dyy = (ay - wy) / cam.h;
-      const q = dx * dx * 4 + dyy * dyy;
-      const rad = Math.max(halfH * 3, 0.012);
-      if (Math.abs(a.x - wx) < Math.max(rad * 120, 1.6) && Math.abs(ay - wy) < Math.max(rad * 1.8, 0.015) && q < bd) {
+      const axPx = r.left + ((a.x - cam.x) / cam.w) * r.width;
+      const ayPx = r.top + ((ay - cam.y) / cam.h) * r.height;
+      const hPx = (halfH / cam.h) * r.height;
+      const dx = Math.abs(axPx - px);
+      const dy = Math.abs(ayPx - py);
+      const q = dx * dx + dy * dy;
+      if (dx < Math.max(hPx * v.asp, 8) + 6 && dy < Math.max(hPx, 7) + 6 && q < bd) {
         bd = q;
         best = a;
       }
     }
     return best;
   }
-  function pickPlant(wx, wy) {
+  // lower part of a plant only — clicks through the upper fronds should feed
+  function pickPlant(wx, wy, frac = 0.5) {
     for (const p of world.plants) {
-      if (Math.abs(p.x - wx) > 2.2) continue;
+      if (Math.abs(p.x - wx) > 1.2) continue;
       const f = FLORA[p.sp];
       const zoneH = p.zone === 'terra' ? GROUND : BED - WTOP;
       const base = p.zone === 'terra' ? GROUND : BED;
       const h = clamp(p.stage, 0, 1.15) * f.maxH * zoneH;
-      if (wy < base + 0.01 && wy > base - h - 0.02) return p;
+      if (wy < base + 0.01 && wy > base - h * frac - 0.015) return p;
     }
     return null;
   }
@@ -304,7 +308,7 @@ async function boot() {
       return;
     }
     if (e.button !== 0) return;
-    const a = pickAnimal(w.x, w.y);
+    const a = pickAnimal(e.clientX, e.clientY);
     if (a) {
       sticky = { a, until: performance.now() + 4000 };
       return;
@@ -491,8 +495,8 @@ async function boot() {
     } else if (mouse) {
       sticky = null;
       const w = toWorld(mouse.px, mouse.py);
-      const a = pickAnimal(w.x, w.y);
-      const p = a ? null : pickPlant(w.x, w.y);
+      const a = pickAnimal(mouse.px, mouse.py);
+      const p = a ? null : pickPlant(w.x, w.y, 1.0); // hover-inspect works on the whole plant
       if (a || p) showTip({ a, p }, mouse.px, mouse.py);
       else tip.style.display = 'none';
     } else if (!sticky) {
@@ -505,6 +509,13 @@ async function boot() {
     requestAnimationFrame(frameLoop);
   }
   let hudTick = 0;
+  // debug/testing handle
+  window.__t = {
+    get world() { return world; },
+    get mode() { return mode; },
+    get cam() { return cam; },
+    get mult() { return MULTS[multIdx]; },
+  };
   requestAnimationFrame(frameLoop);
 }
 
